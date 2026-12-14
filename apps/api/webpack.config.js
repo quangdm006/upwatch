@@ -1,5 +1,8 @@
 const { NxAppWebpackPlugin } = require('@nx/webpack/app-plugin');
 const { join } = require('path');
+// Build tooling shared by the Nest apps, not app code, so the module-boundary rule does not apply.
+// eslint-disable-next-line @nx/enforce-module-boundaries
+const { SwcTargetPlugin } = require('../../tools/webpack/swc-target-plugin');
 
 module.exports = {
   output: {
@@ -23,5 +26,6 @@ module.exports = {
       generatePackageJson: false,
       sourceMap: true,
     }),
+    new SwcTargetPlugin(),
   ],
 };
