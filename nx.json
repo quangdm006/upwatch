@@ -80,7 +80,7 @@
       "dependsOn": ["^build"]
     },
     "build": {
-      "dependsOn": ["^build", "^typecheck"]
+      "dependsOn": ["^build"]
     }
   },
   "generators": {

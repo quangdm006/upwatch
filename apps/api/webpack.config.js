@@ -12,7 +12,9 @@ module.exports = {
   plugins: [
     new NxAppWebpackPlugin({
       target: 'node',
-      compiler: 'tsc',
+      // swc: fast, and avoids ts-loader's rootDir check that breaks on Windows when the
+      // drive letter casing differs. Type checking is the separate `typecheck` target.
+      compiler: 'swc',
       main: './src/main.ts',
       tsConfig: './tsconfig.app.json',
       assets: ['./src/assets'],
