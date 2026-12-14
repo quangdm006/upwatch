@@ -23,6 +23,12 @@
   ],
   "references": [
     {
+      "path": "../../libs/shared/observability/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/shared/entities/tsconfig.lib.json"
+    },
+    {
       "path": "../../libs/shared/config/tsconfig.lib.json"
     }
   ]

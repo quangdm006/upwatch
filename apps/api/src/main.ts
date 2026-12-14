@@ -1,26 +1,28 @@
 /**
- * UpWatch api: REST API (auth, monitors, uptime, status pages).
+ * UpWatch api: REST API (auth, monitors, uptime, incidents, public status pages).
  */
-import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { baseEnvSchema, loadConfig } from '@upwatch/config';
+import { loadConfig } from '@upwatch/config';
+import { createLogger, WinstonLoggerService } from '@upwatch/observability';
 import { AppModule } from './app/app.module';
+import { configureApp } from './app/setup';
+import { apiEnvSchema } from './config';
 
 async function bootstrap() {
   // Fails fast with a readable list if any env var is invalid.
-  const config = loadConfig(baseEnvSchema);
+  const config = loadConfig(apiEnvSchema);
+  const logger = new WinstonLoggerService(
+    createLogger('api', config.LOG_LEVEL),
+  );
 
-  const app = await NestFactory.create(AppModule);
-  // Every route lives under /api/v1 except the probes.
-  app.setGlobalPrefix('api/v1', { exclude: ['healthz'] });
-  // SIGTERM (e.g. Kubernetes pod shutdown) runs Nest shutdown hooks before exiting.
-  app.enableShutdownHooks();
+  const app = await NestFactory.create(AppModule.register(config), { logger });
+  configureApp(app);
 
   const port = config.PORT ?? 3000;
   await app.listen(port);
 
   // Lets `nx serve` know the server is ready (only set when started by Nx).
-  if (process.env.NX_READY_SIGNAL_SOCKET) {
+  if (process.env['NX_READY_SIGNAL_SOCKET']) {
     try {
       // Function keeps TypeScript and bundlers from rewriting or bundling the import
       const load = new Function('s', 'return import(s)') as (
@@ -31,7 +33,7 @@ async function bootstrap() {
       // @nx/js isn't installed
     }
   }
-  Logger.log(`api listening on port ${port}`, 'Bootstrap');
+  logger.log(`api listening on port ${port}`, 'Bootstrap');
 }
 
 void bootstrap();
