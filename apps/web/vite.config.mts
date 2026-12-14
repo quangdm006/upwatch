@@ -9,20 +9,21 @@ export default defineConfig(() => ({
   server: {
     port: 4200,
     host: 'localhost',
+    // `nx serve web`: send API calls to the api running on this machine.
+    proxy: { '/api': 'http://localhost:3000' },
   },
   preview: {
     port: 4300,
     host: 'localhost',
+    proxy: { '/api': 'http://localhost:3000' },
   },
   plugins: [react(), nxReadySignal()],
-  // Uncomment this if you are using workers.
-  // worker: {
-  //  plugins: [],
-  // },
   build: {
     outDir: './dist',
     emptyOutDir: true,
     reportCompressedSize: true,
+    // antd and recharts make the main bundle large; fine for a dashboard.
+    chunkSizeWarningLimit: 2000,
     commonjsOptions: {
       transformMixedEsModules: true,
     },
@@ -32,6 +33,7 @@ export default defineConfig(() => ({
     watch: false,
     globals: true,
     environment: 'jsdom',
+    setupFiles: ['./src/test-setup.ts'],
     include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     reporters: ['default'],
     coverage: {
