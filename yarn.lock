@@ -6024,6 +6024,7 @@ __metadata:
     reflect-metadata: "npm:^0.2.2"
     rxjs: "npm:^7.8.1"
     tslib: "npm:^2.3.0"
+    undici: "npm:^7.30.5"
     zod: "npm:^4"
   languageName: unknown
   linkType: soft

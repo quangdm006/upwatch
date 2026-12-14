@@ -9,6 +9,8 @@ import { CheckJobConsumer } from '../checks/check-job.consumer';
 import { CheckProcessor } from '../checks/check-processor.service';
 import { CheckRunner } from '../checks/check-runner.service';
 import { WORKER_CONFIG, type WorkerConfig } from '../config';
+import { IncidentNotifier } from '../notifications/incident-notifier.service';
+import { TelegramClient } from '../notifications/telegram.client';
 
 @Module({})
 export class AppModule {
@@ -38,7 +40,13 @@ export class AppModule {
           }),
         ),
       ],
-      providers: [CheckRunner, CheckProcessor, CheckJobConsumer],
+      providers: [
+        CheckRunner,
+        CheckProcessor,
+        CheckJobConsumer,
+        TelegramClient,
+        IncidentNotifier,
+      ],
     };
   }
 }

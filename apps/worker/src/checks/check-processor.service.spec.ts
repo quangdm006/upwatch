@@ -12,6 +12,7 @@ import {
 } from '@upwatch/entities';
 import { startTestMongo, type TestMongo } from '@upwatch/entities/testing';
 import { CheckProcessor } from './check-processor.service';
+import { IncidentNotifier } from '../notifications/incident-notifier.service';
 import { CheckRunner } from './check-runner.service';
 
 jest.setTimeout(120_000);
@@ -26,6 +27,8 @@ describe('CheckProcessor (MongoDB)', () => {
     run: jest.fn(async () => outcomes.shift() ?? { ok: true, latencyMs: 1 }),
   };
 
+  const notifier = { notify: jest.fn().mockResolvedValue(undefined) };
+
   const UP: CheckOutcome = { ok: true, latencyMs: 120, statusCode: 200 };
   const DOWN: CheckOutcome = {
     ok: false,
@@ -37,7 +40,11 @@ describe('CheckProcessor (MongoDB)', () => {
     mongo = await startTestMongo();
     const moduleRef = await Test.createTestingModule({
       imports: [DatabaseModule.forRoot(mongo.url)],
-      providers: [CheckProcessor, { provide: CheckRunner, useValue: runner }],
+      providers: [
+        CheckProcessor,
+        { provide: CheckRunner, useValue: runner },
+        { provide: IncidentNotifier, useValue: notifier },
+      ],
     }).compile();
     await moduleRef.init();
     orm = moduleRef.get(MikroORM);
@@ -85,6 +92,10 @@ describe('CheckProcessor (MongoDB)', () => {
       events.push('event' in result ? result.event : result.skipped);
     }
     expect(events).toEqual([null, null, 'opened', null, 'resolved']);
+    expect(notifier.notify.mock.calls.map(([event]) => event)).toEqual([
+      'opened',
+      'resolved',
+    ]);
 
     const fork = em.fork();
     const monitor = await fork.findOneOrFail(Monitor, id);

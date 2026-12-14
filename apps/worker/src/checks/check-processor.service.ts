@@ -3,6 +3,7 @@ import { EntityManager } from '@mikro-orm/mongodb';
 import type { CheckOutcome } from '@upwatch/checks';
 import { CheckResult, CheckStatus, Incident, Monitor } from '@upwatch/entities';
 import type { CheckJobMessage } from '@upwatch/messaging';
+import { IncidentNotifier } from '../notifications/incident-notifier.service';
 import { CheckRunner } from './check-runner.service';
 import { evaluateCheck, type IncidentEvent } from './evaluate';
 import {
@@ -32,6 +33,7 @@ export class CheckProcessor {
   constructor(
     private readonly em: EntityManager,
     private readonly runner: CheckRunner,
+    private readonly notifier: IncidentNotifier,
   ) {}
 
   async process(
@@ -95,6 +97,8 @@ export class CheckProcessor {
       this.logger.log(
         `Incident ${evaluation.event} for monitor ${monitor.id} (${monitor.name})`,
       );
+      if (incident)
+        await this.notifier.notify(evaluation.event, monitor, incident);
     }
     return { outcome, event: evaluation.event, incident };
   }
