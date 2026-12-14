@@ -1,0 +1,26 @@
+{
+  "name": "@upwatch/entities",
+  "version": "0.0.1",
+  "private": true,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json",
+    "./testing": {
+      "types": "./src/testing/index.ts",
+      "import": "./src/testing/index.ts",
+      "default": "./src/testing/index.ts"
+    }
+  },
+  "dependencies": {
+    "@mikro-orm/core": "^6.6.20",
+    "@mikro-orm/mongodb": "^6.6.20",
+    "@mikro-orm/nestjs": "^6.1.2",
+    "@nestjs/common": "^10.4.22"
+  }
+}

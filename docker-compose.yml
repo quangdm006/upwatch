@@ -1,0 +1,147 @@
+# Full UpWatch stack on one machine.
+#
+#   cp .env.example .env      # then change the passwords and JWT_SECRET
+#   docker compose up --build
+#   open http://localhost:8080
+#
+# Only the web UI (and the RabbitMQ admin UI) are published, on 127.0.0.1 only.
+
+name: upwatch
+
+x-app-defaults: &app-defaults
+  restart: unless-stopped
+  # Hardening, same as in Kubernetes: read-only filesystem, no Linux capabilities.
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+
+x-app-env: &app-env
+  NODE_ENV: production
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  MONGO_URL: mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongodb:27017/upwatch?authSource=admin
+
+x-rabbitmq-env: &rabbitmq-env
+  RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+
+services:
+  mongodb:
+    image: mongo:7.0
+    # Same small cache as in the cluster (4 GB nodes).
+    command: ['--wiredTigerCacheSizeGB', '0.25']
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:?set MONGO_USER in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?set MONGO_PASSWORD in .env}
+    ports:
+      - '127.0.0.1:27017:27017'
+    volumes:
+      - mongodb-data:/data/db
+    healthcheck:
+      test:
+        ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  rabbitmq:
+    # The management image adds the admin UI on http://localhost:15672.
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?set RABBITMQ_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
+    ports:
+      - '127.0.0.1:5672:5672'
+      - '127.0.0.1:15672:15672'
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  api:
+    <<: *app-defaults
+    build:
+      context: .
+      dockerfile: docker/node-app.Dockerfile
+      args: { APP: api }
+    image: upwatch/api:local
+    environment:
+      <<: *app-env
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1d}
+    depends_on:
+      mongodb: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/readyz']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  scheduler:
+    <<: *app-defaults
+    build:
+      context: .
+      dockerfile: docker/node-app.Dockerfile
+      args: { APP: scheduler }
+    image: upwatch/scheduler:local
+    environment:
+      <<: [*app-env, *rabbitmq-env]
+      SCHEDULER_BATCH_SIZE: ${SCHEDULER_BATCH_SIZE:-500}
+    depends_on:
+      mongodb: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3001/readyz']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  worker:
+    <<: *app-defaults
+    build:
+      context: .
+      dockerfile: docker/node-app.Dockerfile
+      args: { APP: worker }
+    image: upwatch/worker:local
+    environment:
+      <<: [*app-env, *rabbitmq-env]
+      WORKER_PREFETCH: ${WORKER_PREFETCH:-10}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+    depends_on:
+      mongodb: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    # Give in-flight checks time to finish on `docker compose stop` (SIGTERM).
+    stop_grace_period: 40s
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3002/readyz']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    image: upwatch/web:local
+    environment:
+      API_UPSTREAM: http://api:3000
+    ports:
+      - '127.0.0.1:${WEB_PORT:-8080}:8080'
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+
+volumes:
+  mongodb-data:
+  rabbitmq-data:
