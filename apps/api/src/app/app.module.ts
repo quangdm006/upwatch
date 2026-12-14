@@ -7,7 +7,7 @@ import { API_CONFIG, type ApiConfig } from '../config';
 import { IncidentsModule } from '../incidents/incidents.module';
 import { MonitorsModule } from '../monitors/monitors.module';
 import { StatusPageModule } from '../status-page/status-page.module';
-import { ConfigModule } from './config.module';
+import { ConfigModule } from '@upwatch/config';
 
 @Module({})
 export class AppModule {

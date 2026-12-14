@@ -5873,6 +5873,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@upwatch/config@workspace:libs/shared/config"
   dependencies:
+    "@nestjs/common": "npm:^10.4.22"
     zod: "npm:^4"
   languageName: unknown
   linkType: soft
@@ -5892,6 +5893,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@upwatch/messaging@workspace:libs/shared/messaging"
   dependencies:
+    "@golevelup/nestjs-rabbitmq": "npm:5.7.0"
     zod: "npm:^4"
   languageName: unknown
   linkType: soft

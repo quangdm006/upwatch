@@ -18,6 +18,7 @@
     }
   },
   "dependencies": {
+    "@golevelup/nestjs-rabbitmq": "5.7.0",
     "zod": "^4"
   }
 }

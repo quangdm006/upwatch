@@ -17,6 +17,4 @@ module.exports = {
   },
   moduleFileExtensions: ['ts', 'js', 'html'],
   coverageDirectory: 'test-output/jest/coverage',
-  // Placeholder lib: remove once it has tests.
-  passWithNoTests: true,
 };

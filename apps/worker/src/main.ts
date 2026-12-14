@@ -1,35 +1,32 @@
 /**
- * UpWatch worker: consumes check jobs, runs checks, records results and incidents.
+ * UpWatch worker: consumes check jobs, runs HTTP/TCP checks, stores results and
+ * opens/resolves incidents. Stateless; scale it horizontally.
  */
-import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { baseEnvSchema, loadConfig } from '@upwatch/config';
+import { loadConfig } from '@upwatch/config';
+import {
+  createLogger,
+  signalNxReady,
+  WinstonLoggerService,
+} from '@upwatch/observability';
 import { AppModule } from './app/app.module';
+import { workerEnvSchema } from './config';
 
 async function bootstrap() {
-  // Fails fast with a readable list if any env var is invalid.
-  const config = loadConfig(baseEnvSchema);
+  const config = loadConfig(workerEnvSchema);
+  const logger = new WinstonLoggerService(
+    createLogger('worker', config.LOG_LEVEL),
+  );
 
-  const app = await NestFactory.create(AppModule);
-  // SIGTERM (e.g. Kubernetes pod shutdown) runs Nest shutdown hooks before exiting.
+  const app = await NestFactory.create(AppModule.register(config), { logger });
+  // SIGTERM: stop consuming, finish in-flight checks, close RabbitMQ and MongoDB.
   app.enableShutdownHooks();
 
+  // HTTP only serves /healthz, /readyz and /metrics.
   const port = config.PORT ?? 3002;
   await app.listen(port);
-
-  // Lets `nx serve` know the server is ready (only set when started by Nx).
-  if (process.env.NX_READY_SIGNAL_SOCKET) {
-    try {
-      // Function keeps TypeScript and bundlers from rewriting or bundling the import
-      const load = new Function('s', 'return import(s)') as (
-        s: string,
-      ) => Promise<{ emitReadySignal(server: unknown): boolean }>;
-      (await load('@nx/js/ready-signal')).emitReadySignal(app.getHttpServer());
-    } catch {
-      // @nx/js isn't installed
-    }
-  }
-  Logger.log(`worker listening on port ${port}`, 'Bootstrap');
+  await signalNxReady(app.getHttpServer());
+  logger.log(`worker listening on port ${port}`, 'Bootstrap');
 }
 
 void bootstrap();
